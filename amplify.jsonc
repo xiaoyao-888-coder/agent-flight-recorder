@@ -9,5 +9,10 @@
     "build": "npx @aws-amplifygen3/adapter-nextjs",
     "output_directory": ".amplify"
   },
-  "backend": {}
+  "backend": {
+    "auth": {
+      "appName": "Blackbox",
+      "emailAndPassword": { "enabled": true }
+    }
+  }
 }

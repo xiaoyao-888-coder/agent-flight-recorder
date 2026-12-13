@@ -1,13 +1,24 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AgentTrace, traceTotals } from "@/lib/types";
 import { SAMPLE_TRACES } from "@/lib/samples";
 import { analyzeTrace } from "@/lib/findings";
 import { fmtCost, fmtDuration, fmtTokens } from "@/lib/format";
+import {
+  backend,
+  deleteRun,
+  listSavedRuns,
+  saveRun,
+  shareRun,
+  type SavedTrace,
+  type SessionUser,
+} from "@/lib/backend";
+import { sharePath } from "@/lib/share";
 import ImportPanel from "@/components/ImportPanel";
 import ReplayView from "@/components/ReplayView";
 import DiffView from "@/components/DiffView";
+import AuthPanel from "@/components/AuthPanel";
 
 type View =
   | { type: "home" }
@@ -61,13 +72,124 @@ function TraceCard({ trace, onOpen }: { trace: AgentTrace; onOpen: () => void })
 }
 
 export default function Home() {
-  const [traces, setTraces] = useState<AgentTrace[]>(SAMPLE_TRACES);
+  const [traces, setTraces] = useState<SavedTrace[]>(SAMPLE_TRACES);
   const [view, setView] = useState<View>({ type: "home" });
   const [diffA, setDiffA] = useState(SAMPLE_TRACES[0].id);
   const [diffB, setDiffB] = useState(SAMPLE_TRACES[2].id);
+  const [user, setUser] = useState<SessionUser | null>(null);
+  const [savedLoading, setSavedLoading] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [actionBusy, setActionBusy] = useState<string | null>(null);
 
   const byId = (id: string) => traces.find((t) => t.id === id);
-  const imported = traces.filter((t) => !t.isSample);
+  const imported = traces.filter((t) => !t.isSample && !t.savedId);
+  const saved = traces.filter((t) => t.savedId);
+
+  const refreshSaved = useCallback(async () => {
+    setSavedLoading(true);
+    try {
+      const runs = await listSavedRuns();
+      setTraces((prev) => [...prev.filter((t) => !t.savedId), ...runs]);
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Could not load your saved runs.");
+    } finally {
+      setSavedLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      refreshSaved();
+    } else {
+      setTraces((prev) => prev.filter((t) => !t.savedId));
+    }
+  }, [user, refreshSaved]);
+
+  const flash = (msg: string) => {
+    setNotice(msg);
+    setTimeout(() => setNotice(null), 6000);
+  };
+
+  const handleSave = async (trace: SavedTrace) => {
+    setActionBusy("save");
+    try {
+      const savedTrace = await saveRun(trace);
+      setTraces((prev) => [...prev.filter((t) => t.id !== trace.id), savedTrace]);
+      setView({ type: "replay", traceId: savedTrace.id });
+      flash("Run saved to your account.");
+    } catch (e) {
+      flash(e instanceof Error ? e.message : "Saving failed.");
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
+  const handleShare = async (trace: SavedTrace) => {
+    setActionBusy("share");
+    try {
+      let target = trace;
+      if (!target.savedId) {
+        target = await saveRun(trace);
+        setTraces((prev) => [...prev.filter((t) => t.id !== trace.id), target]);
+        setView({ type: "replay", traceId: target.id });
+      }
+      const token = await shareRun(target.savedId!);
+      const url = `${window.location.origin}${sharePath(token)}`;
+      try {
+        await navigator.clipboard.writeText(url);
+        flash(`Share link copied: ${url}`);
+      } catch {
+        flash(`Share link: ${url}`);
+      }
+    } catch (e) {
+      flash(e instanceof Error ? e.message : "Sharing failed.");
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
+  const handleDelete = async (trace: SavedTrace) => {
+    if (!trace.savedId) return;
+    setActionBusy(`delete-${trace.savedId}`);
+    try {
+      await deleteRun(trace.savedId);
+      setTraces((prev) => prev.filter((t) => t.id !== trace.id));
+      flash("Saved run deleted (its share links stop working too).");
+    } catch (e) {
+      flash(e instanceof Error ? e.message : "Delete failed.");
+    } finally {
+      setActionBusy(null);
+    }
+  };
+
+  const replayActions = (trace: SavedTrace) => {
+    if (!backend()) return null;
+    if (!user) {
+      return (
+        <span className="drop-hint">Sign in to save this run and share a diagnosis link.</span>
+      );
+    }
+    return (
+      <>
+        {!trace.savedId && (
+          <button
+            className="btn small"
+            disabled={actionBusy !== null}
+            onClick={() => handleSave(trace)}
+          >
+            {actionBusy === "save" ? "Saving…" : "Save run"}
+          </button>
+        )}
+        <button
+          className="btn small"
+          disabled={actionBusy !== null}
+          onClick={() => handleShare(trace)}
+        >
+          {actionBusy === "share" ? "Creating link…" : "Share diagnosis link"}
+        </button>
+      </>
+    );
+  };
 
   const scrollTo = (id: string) => {
     setView({ type: "home" });
@@ -91,11 +213,22 @@ export default function Home() {
           <button onClick={() => scrollTo("samples")}>Sample traces</button>
           <button onClick={() => scrollTo("import")}>Import a trace</button>
           <button onClick={() => scrollTo("diff")}>Compare runs</button>
+          <AuthPanel user={user} onUserChange={setUser} />
         </nav>
       </header>
 
+      {notice && (
+        <div className="notice" role="status">
+          {notice}
+        </div>
+      )}
+
       {view.type === "replay" && byId(view.traceId) ? (
-        <ReplayView trace={byId(view.traceId)!} onBack={() => setView({ type: "home" })} />
+        <ReplayView
+          trace={byId(view.traceId)!}
+          onBack={() => setView({ type: "home" })}
+          actions={replayActions(byId(view.traceId)!)}
+        />
       ) : view.type === "diff" && byId(view.aId) && byId(view.bId) ? (
         <DiffView a={byId(view.aId)!} b={byId(view.bId)!} onBack={() => setView({ type: "home" })} />
       ) : (
@@ -111,7 +244,8 @@ export default function Home() {
               When an AI agent loops, hallucinates a tool call, or burns $40 on one run, all you get
               is a wall of JSON. <strong>Blackbox turns that trace into a replay</strong> — step
               through every model call and tool result, see exactly where it went wrong, and get a
-              diagnosis you can share. No SDK to install, no account, nothing leaves your browser.
+              diagnosis you can share. No SDK to install and no account needed to start — sign in
+              only when you want to save runs and share links.
             </p>
           </section>
 
@@ -131,11 +265,68 @@ export default function Home() {
             </div>
           </section>
 
+          {user && (
+            <section className="section" id="saved">
+              <div className="section-head">
+                <h2>Your saved runs</h2>
+                <p>
+                  {savedLoading
+                    ? "Loading…"
+                    : saved.length === 0
+                      ? "Nothing saved yet — open a trace and hit “Save run”."
+                      : "Private to your account until you share a link."}
+                </p>
+              </div>
+              {saved.length > 0 && (
+                <div className="saved-list">
+                  {saved.map((trace) => (
+                    <div className="saved-row" key={trace.id}>
+                      <button
+                        className="saved-main"
+                        onClick={() => setView({ type: "replay", traceId: trace.id })}
+                      >
+                        <span className={`badge ${trace.outcome}`}>{trace.outcome}</span>
+                        <span className="saved-name">{trace.name}</span>
+                        <span className="saved-meta">
+                          {trace.steps.length} steps ·{" "}
+                          {trace.savedAt
+                            ? new Date(trace.savedAt).toLocaleDateString(undefined, {
+                                month: "short",
+                                day: "numeric",
+                              })
+                            : ""}
+                        </span>
+                      </button>
+                      <button
+                        className="btn small ghost"
+                        disabled={actionBusy !== null}
+                        onClick={() => handleShare(trace)}
+                      >
+                        Share
+                      </button>
+                      <button
+                        className="btn small ghost danger"
+                        disabled={actionBusy !== null}
+                        onClick={() => handleDelete(trace)}
+                      >
+                        {actionBusy === `delete-${trace.savedId}` ? "Deleting…" : "Delete"}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
           {imported.length > 0 && (
             <section className="section">
               <div className="section-head">
                 <h2>Your imported traces</h2>
-                <p>Kept in this tab only, for now.</p>
+                <p>
+                  {user
+                    ? "In this tab for now — open one to save it to your account."
+                    : "Kept in this tab only. Sign in to save them."}
+                </p>
               </div>
               <div className="card-grid">
                 {imported.map((trace) => (
@@ -210,9 +401,9 @@ export default function Home() {
       )}
 
       <footer className="footer">
-        Blackbox — built for the AWS Amplify Your Ideas hackathon (#workplace-efficiency). Traces
-        are parsed locally in your browser; accounts, saved traces, shareable report links, and AI
-        root-cause analysis are on the roadmap.
+        Blackbox — built for the AWS Amplify Your Ideas hackathon (#workplace-efficiency) on AWS
+        Amplify. Traces are parsed in your browser; saved runs live in Amplify Postgres behind
+        row-level security, visible only to you until you share a link.
       </footer>
     </div>
   );

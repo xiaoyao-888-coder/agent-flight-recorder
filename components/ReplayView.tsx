@@ -10,9 +10,14 @@ import CostChart from "./CostChart";
 export default function ReplayView({
   trace,
   onBack,
+  backLabel = "← All traces",
+  actions,
 }: {
   trace: AgentTrace;
-  onBack: () => void;
+  onBack?: () => void;
+  backLabel?: string;
+  /** Extra header actions (save / share) injected by the page. */
+  actions?: React.ReactNode;
 }) {
   const [selected, setSelected] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -102,9 +107,11 @@ export default function ReplayView({
   return (
     <div>
       <div className="replay-head">
-        <button className="btn ghost small" onClick={onBack}>
-          ← All traces
-        </button>
+        {onBack && (
+          <button className="btn ghost small" onClick={onBack}>
+            {backLabel}
+          </button>
+        )}
         <div className="head-row">
           <div>
             <h1>{trace.name}</h1>
@@ -119,6 +126,7 @@ export default function ReplayView({
             <button className="btn small primary" onClick={downloadReport}>
               Download diagnosis (.md)
             </button>
+            {actions}
           </div>
         </div>
       </div>
