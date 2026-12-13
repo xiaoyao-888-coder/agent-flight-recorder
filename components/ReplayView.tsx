@@ -9,18 +9,22 @@ import CostChart from "./CostChart";
 import DiagnosisPanel from "./DiagnosisPanel";
 import RegressionPanel from "./RegressionPanel";
 import DagView from "./DagView";
+import ForkPanel from "./ForkPanel";
 
 export default function ReplayView({
   trace,
   onBack,
   backLabel = "← All traces",
   actions,
+  onForkResult,
 }: {
   trace: AgentTrace;
   onBack?: () => void;
   backLabel?: string;
   /** Extra header actions (save / share) injected by the page. */
   actions?: React.ReactNode;
+  /** When set, enables Fork & re-run; called with the forked trace. */
+  onForkResult?: (fork: AgentTrace) => void;
 }) {
   const [selected, setSelected] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -124,6 +128,11 @@ export default function ReplayView({
           <div className="head-actions">
             <span className={`badge ${trace.outcome}`}>{trace.outcome}</span>
             <span className="badge">{trace.sourceFormat} format</span>
+            {trace.forkOf && (
+              <span className="badge ai-badge">
+                fork of {trace.forkOf.traceName} @ #{trace.forkOf.stepIndex + 1}
+              </span>
+            )}
             <button className="btn small" onClick={copyReport}>
               {copied ? "Copied ✓" : "Copy report"}
             </button>
@@ -337,6 +346,9 @@ export default function ReplayView({
 
           <DiagnosisPanel trace={trace} onJumpToStep={jumpTo} />
           <RegressionPanel trace={trace} />
+          {onForkResult && (
+            <ForkPanel trace={trace} step={step} onForkResult={onForkResult} />
+          )}
         </div>
       </div>
     </div>

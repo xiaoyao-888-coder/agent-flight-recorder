@@ -56,6 +56,13 @@ answer — then sign in to save runs and share diagnosis links.
   assertions (repeat caps, no unrecovered errors, cost/token ceilings,
   at-most-once side effects) that start red on the recorded failure and go
   green when the agent is fixed.
+- **Fork & re-run** — branch any run at any step, edit that step's result
+  (or the system prompt), and re-run the agent from there on Bedrock.
+  Tools are mocked from the recording: exact tool+argument matches replay
+  the recorded result (`recorded`), anything new is model-simulated and
+  labeled (`simulated`) — nothing ever executes for real. The fork opens
+  as a diff against the original, so "what if the refund had gone through?"
+  gets an evidence-backed answer. Signed-in only, 5 re-runs/hour.
 - **Agent graph** — multi-agent traces render as a DAG: steps colored by
   agent, parallel branches side by side, join points, and the critical path
   (the wall-clock bottleneck chain) highlighted. Click a node to jump the

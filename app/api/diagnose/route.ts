@@ -176,7 +176,19 @@ export async function POST(request: Request): Promise<Response> {
     });
   } catch (e) {
     // Server-side only: helps diagnose model-access/allowlist blocks.
-    console.error("diagnose: bedrock call failed:", e instanceof Error ? e.message : e);
+    const message = e instanceof Error ? e.message : String(e);
+    console.error("diagnose: bedrock call failed:", message);
+    if (/allowlist|corporate customer|further information|verify you/i.test(message)) {
+      return json(
+        {
+          error:
+            "The AI model is still being enabled for this AWS account (Bedrock access review pending). " +
+            "Everything else works — try again once access is granted.",
+          pending: true,
+        },
+        502,
+      );
+    }
     return json({ error: "The AI diagnosis service is unavailable right now." }, 502);
   }
 }

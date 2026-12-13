@@ -228,6 +228,10 @@ export default function Home() {
           trace={byId(view.traceId)!}
           onBack={() => setView({ type: "home" })}
           actions={replayActions(byId(view.traceId)!)}
+          onForkResult={(fork) => {
+            setTraces((prev) => [...prev.filter((t) => t.id !== fork.id), fork]);
+            setView({ type: "diff", aId: view.traceId, bId: fork.id });
+          }}
         />
       ) : view.type === "diff" && byId(view.aId) && byId(view.bId) ? (
         <DiffView a={byId(view.aId)!} b={byId(view.bId)!} onBack={() => setView({ type: "home" })} />
