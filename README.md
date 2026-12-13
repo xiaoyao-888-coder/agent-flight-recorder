@@ -51,6 +51,15 @@ answer — then sign in to save runs and share diagnosis links.
   ($0.06 / $0.24 per 1M input/output tokens).
 - **Markdown report** — download or copy a diagnosis summary with findings and
   a full step table.
+- **Regression test export** — turn any trace into a downloadable Vitest or
+  pytest file: recorded tool results become mocks, and the diagnosis becomes
+  assertions (repeat caps, no unrecovered errors, cost/token ceilings,
+  at-most-once side effects) that start red on the recorded failure and go
+  green when the agent is fixed.
+- **Agent graph** — multi-agent traces render as a DAG: steps colored by
+  agent, parallel branches side by side, join points, and the critical path
+  (the wall-clock bottleneck chain) highlighted. Click a node to jump the
+  replay to that step.
 
 ## Why not Langfuse / LangSmith / Phoenix?
 
@@ -123,6 +132,8 @@ everything else is optional and defaults sensibly.
 | `error` | Error message, when the step failed |
 | `startedAt` / `endedAt` | ISO timestamps or epoch ms (used for ordering/duration) |
 | `parentId` / `id` | Optional nesting for sub-agents |
+| `agent` | Which agent produced the step (multi-agent traces; drives the agent graph) |
+| `dependsOn` | Optional list of step ids this step joins on (DAG join points) |
 
 A bare array of step objects also works.
 

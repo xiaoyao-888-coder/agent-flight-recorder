@@ -8,6 +8,7 @@ import { fmtCost, fmtDuration, fmtInt, fmtTokens, stringifyValue, summarizeValue
 import CostChart from "./CostChart";
 import DiagnosisPanel from "./DiagnosisPanel";
 import RegressionPanel from "./RegressionPanel";
+import DagView from "./DagView";
 
 export default function ReplayView({
   trace,
@@ -24,6 +25,7 @@ export default function ReplayView({
   const [selected, setSelected] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [view, setView] = useState<"timeline" | "dag">("timeline");
   const rowRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
 
   const totals = useMemo(() => traceTotals(trace), [trace]);
@@ -175,7 +177,18 @@ export default function ReplayView({
 
       <div className="replay-grid">
         <div className="panel">
-          <h3 className="panel-title">Replay</h3>
+          <div className="ai-head" style={{ marginBottom: 14 }}>
+            <h3 className="panel-title" style={{ margin: 0 }}>Replay</h3>
+            <span style={{ flex: 1 }} />
+            <div className="seg" role="tablist" aria-label="Replay view">
+              <button className={view === "timeline" ? "seg-btn active" : "seg-btn"} onClick={() => setView("timeline")}>
+                Timeline
+              </button>
+              <button className={view === "dag" ? "seg-btn active" : "seg-btn"} onClick={() => setView("dag")}>
+                Agent graph
+              </button>
+            </div>
+          </div>
           <div className="controls">
             <button className="btn small primary" onClick={togglePlay} aria-label={playing ? "Pause" : "Play"}>
               {playing ? "❚❚ Pause" : "▶ Play"}
@@ -209,6 +222,9 @@ export default function ReplayView({
             </span>
           </div>
 
+          {view === "dag" ? (
+            <DagView trace={trace} selectedIndex={selected} findingSteps={findingSteps} onSelect={jumpTo} />
+          ) : (
           <div className="timeline">
             {trace.steps.map((s) => (
               <button
@@ -242,6 +258,7 @@ export default function ReplayView({
             ))}
           </div>
 
+          )}
           <CostChart trace={trace} selectedIndex={selected} onSelect={jumpTo} />
         </div>
 
@@ -256,6 +273,8 @@ export default function ReplayView({
               {step.model && step.model !== step.name && (
                 <span style={{ color: "var(--muted)", fontSize: 13 }}>{step.model}</span>
               )}
+              {step.agent && <span className="badge">{step.agent}</span>}
+              {step.source && <span className={`source-tag ${step.source}`}>{step.source}</span>}
             </div>
             <div className="detail-meta" style={{ marginTop: 14 }}>
               <div className="stat">

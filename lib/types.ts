@@ -23,6 +23,14 @@ export interface TraceStep {
   costUsd: number;
   costEstimated: boolean;
   model?: string;
+  /** Id of the parent step (agent/chain span), when the format records it. */
+  parentId?: string;
+  /** Ids of steps this step explicitly depends on (join points in a DAG). */
+  dependsOn?: string[];
+  /** Which agent produced this step, when known (multi-agent traces). */
+  agent?: string;
+  /** Provenance for fork re-runs: recorded replay, model-simulated, or user-edited. */
+  source?: "recorded" | "simulated" | "edited";
   /** Tool arguments / LLM input. Any JSON value. */
   input?: unknown;
   /** Tool result / LLM output. Any JSON value. */
@@ -41,6 +49,8 @@ export interface AgentTrace {
   description?: string;
   /** True for the seeded demo traces. */
   isSample?: boolean;
+  /** Set on fork re-run results: which trace/step this branched from. */
+  forkOf?: { traceName: string; stepIndex: number };
 }
 
 export interface TraceTotals {

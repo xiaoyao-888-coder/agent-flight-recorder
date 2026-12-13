@@ -74,9 +74,7 @@ function maybeJson(v: unknown): unknown {
   return v;
 }
 
-interface RawStep extends Omit<TraceStep, "index"> {
-  parentId?: string;
-}
+type RawStep = Omit<TraceStep, "index">;
 
 function finalize(
   name: string,
@@ -101,10 +99,11 @@ function finalize(
     seen.add(s.id);
     return Math.min(6, depthOf(parent, seen) + 1);
   };
-  const steps: TraceStep[] = sorted.map((s, i) => {
-    const { parentId: _parentId, ...rest } = s;
-    return { ...rest, index: i, depth: depthOf(s, new Set()) };
-  });
+  const steps: TraceStep[] = sorted.map((s, i) => ({
+    ...s,
+    index: i,
+    depth: depthOf(s, new Set()),
+  }));
   const hasError = steps.some((s) => s.error);
   const last = steps[steps.length - 1];
   const outcome: TraceOutcome =
@@ -139,6 +138,9 @@ function baseStep(partial: Partial<RawStep> & { name: string; kind: StepKind }):
     output: partial.output,
     error: partial.error,
     parentId: partial.parentId,
+    dependsOn: partial.dependsOn,
+    agent: partial.agent,
+    source: partial.source,
   };
 }
 
@@ -201,6 +203,10 @@ function parseBlackbox(data: unknown): AgentTrace | null {
         output: item.output ?? item.result,
         error: str(item.error),
         parentId: str(item.parentId),
+        dependsOn: Array.isArray(item.dependsOn)
+          ? item.dependsOn.filter((d): d is string => typeof d === "string")
+          : undefined,
+        agent: str(item.agent),
       }),
     );
   }
@@ -252,6 +258,9 @@ function parseLangSmith(data: unknown): AgentTrace | null {
         output: run.outputs,
         error: str(run.error) ?? (run.status === "error" ? "Run failed" : undefined),
         parentId: str(run.parent_run_id) ?? undefined,
+        agent:
+          (metadata ? str(metadata.agent_name) ?? str(metadata.agent) : undefined) ??
+          (runType === "chain" ? str(run.name) : undefined),
       }),
     );
   }
@@ -302,6 +311,9 @@ function parseLangfuse(data: unknown): AgentTrace | null {
             ? str(obs.statusMessage) ?? "Observation error"
             : undefined,
         parentId: str(obs.parentObservationId) ?? undefined,
+        agent: isRecord(obs.metadata)
+          ? str(obs.metadata.agent_name) ?? str(obs.metadata.agent)
+          : undefined,
       }),
     );
   }
@@ -414,6 +426,7 @@ function parseOtlp(data: unknown): AgentTrace | null {
             ),
             error,
             parentId: str(span.parentSpanId) || undefined,
+            agent: str(attrs.get("gen_ai.agent.name")),
           }),
         );
       }

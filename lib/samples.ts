@@ -288,6 +288,121 @@ const codingRecovery = {
   ],
 };
 
+const multiAgentResearch = {
+  name: "multi-agent-research",
+  outcome: "failed",
+  steps: [
+    {
+      id: "plan", kind: "agent", name: "planner", agent: "planner",
+      startedAt: "2026-12-13T10:00:00Z", durationMs: 4200,
+      inputTokens: 1800, outputTokens: 380, costUsd: 0.021,
+      input: [{ role: "user", content: "Compare three vector databases for a 10M-vector RAG workload: cost, latency, operational burden." }],
+      output: { plan: ["researcher-a: pricing", "researcher-b: benchmarks", "researcher-c: operations", "synthesizer: write comparison"] },
+    },
+    {
+      id: "a-llm", kind: "llm", name: "gpt-5-mini", model: "gpt-5-mini", agent: "researcher-a", parentId: "plan",
+      startedAt: "2026-12-13T10:00:05Z", durationMs: 2100,
+      inputTokens: 2400, outputTokens: 210, costUsd: 0.012,
+      input: "Find current pricing for Pinecone, Qdrant Cloud, and Weaviate Cloud at 10M vectors.",
+      output: { tool_call: "web_search", arguments: { query: "vector database pricing 10M vectors 2026" } },
+    },
+    {
+      id: "b-llm", kind: "llm", name: "gpt-5-mini", model: "gpt-5-mini", agent: "researcher-b", parentId: "plan",
+      startedAt: "2026-12-13T10:00:05Z", durationMs: 1900,
+      inputTokens: 2350, outputTokens: 195, costUsd: 0.011,
+      input: "Find p95 latency benchmarks at 10M vectors, 768 dims.",
+      output: { tool_call: "web_search", arguments: { query: "ann benchmark p95 latency 10M vectors" } },
+    },
+    {
+      id: "c-llm", kind: "llm", name: "gpt-5-mini", model: "gpt-5-mini", agent: "researcher-c", parentId: "plan",
+      startedAt: "2026-12-13T10:00:06Z", durationMs: 2300,
+      inputTokens: 2510, outputTokens: 230, costUsd: 0.013,
+      input: "Assess operational burden: backups, upgrades, multi-region.",
+      output: { tool_call: "web_search", arguments: { query: "qdrant cloud backup multi-region operations" } },
+    },
+    {
+      id: "a-search", kind: "tool", name: "web_search", agent: "researcher-a", parentId: "a-llm",
+      startedAt: "2026-12-13T10:00:08Z", durationMs: 1800, costUsd: 0.004,
+      input: { query: "vector database pricing 10M vectors 2026" },
+      output: { results: 9, top: ["pinecone.io/pricing", "qdrant.tech/pricing", "weaviate.io/pricing"] },
+    },
+    {
+      id: "b-search", kind: "tool", name: "web_search", agent: "researcher-b", parentId: "b-llm",
+      startedAt: "2026-12-13T10:00:07Z", durationMs: 1650, costUsd: 0.004,
+      input: { query: "ann benchmark p95 latency 10M vectors" },
+      output: { results: 11, top: ["ann-benchmarks.com", "zilliz.com/benchmarks"] },
+    },
+    {
+      id: "c-search", kind: "tool", name: "web_search", agent: "researcher-c", parentId: "c-llm",
+      startedAt: "2026-12-13T10:00:09Z", durationMs: 2400, costUsd: 0.004,
+      input: { query: "qdrant cloud backup multi-region operations" },
+      output: { results: 4, top: ["qdrant.tech/documentation"] },
+    },
+    {
+      id: "a-fetch", kind: "tool", name: "fetch_page", agent: "researcher-a", parentId: "a-search",
+      startedAt: "2026-12-13T10:00:10Z", durationMs: 3400, costUsd: 0.002,
+      input: { url: "https://qdrant.tech/pricing" },
+      output: { title: "Qdrant Cloud pricing", chars: 18400 },
+    },
+    {
+      id: "b-fetch", kind: "tool", name: "fetch_page", agent: "researcher-b", parentId: "b-search",
+      startedAt: "2026-12-13T10:00:09Z", durationMs: 5200, costUsd: 0.002,
+      input: { url: "https://ann-benchmarks.com" },
+      output: { title: "ANN benchmarks", chars: 42100 },
+    },
+    {
+      id: "c-fetch-1", kind: "tool", name: "fetch_page", agent: "researcher-c", parentId: "c-search",
+      startedAt: "2026-12-13T10:00:12Z", durationMs: 6100, costUsd: 0.002,
+      input: { url: "https://qdrant.tech/documentation/cloud/backups" },
+      output: { error: "403 Forbidden (bot protection)" },
+      error: "403 Forbidden (bot protection)",
+    },
+    {
+      id: "a-done", kind: "llm", name: "gpt-5-mini", model: "gpt-5-mini", agent: "researcher-a", parentId: "a-fetch",
+      startedAt: "2026-12-13T10:00:14Z", durationMs: 3600,
+      inputTokens: 6800, outputTokens: 640, costUsd: 0.031,
+      input: "Summarize pricing at 10M vectors with sources.",
+      output: { summary: "Qdrant ~$0.9k/mo, Weaviate ~$1.4k/mo, Pinecone ~$2.1k/mo at 10M×768 (list prices, Dec 2026)." },
+    },
+    {
+      id: "c-fetch-2", kind: "tool", name: "fetch_page", agent: "researcher-c", parentId: "c-fetch-1",
+      startedAt: "2026-12-13T10:00:19Z", durationMs: 5900, costUsd: 0.002,
+      input: { url: "https://qdrant.tech/documentation/cloud/backups" },
+      output: { error: "403 Forbidden (bot protection)" },
+      error: "403 Forbidden (bot protection)",
+    },
+    {
+      id: "b-done", kind: "llm", name: "gpt-5-mini", model: "gpt-5-mini", agent: "researcher-b", parentId: "b-fetch",
+      startedAt: "2026-12-13T10:00:15Z", durationMs: 4800,
+      inputTokens: 9200, outputTokens: 720, costUsd: 0.038,
+      input: "Summarize p95 latency findings with caveats.",
+      output: { summary: "Self-hosted Qdrant p95 ~18ms; managed tiers 25–45ms; vendor benchmarks disagree by 2×, treat with care." },
+    },
+    {
+      id: "c-fetch-3", kind: "tool", name: "fetch_page", agent: "researcher-c", parentId: "c-fetch-2",
+      startedAt: "2026-12-13T10:00:26Z", durationMs: 6300, costUsd: 0.002,
+      input: { url: "https://qdrant.tech/documentation/cloud/backups" },
+      output: { error: "403 Forbidden (bot protection)" },
+      error: "403 Forbidden (bot protection)",
+    },
+    {
+      id: "c-fetch-4", kind: "tool", name: "fetch_page", agent: "researcher-c", parentId: "c-fetch-3",
+      startedAt: "2026-12-13T10:00:33Z", durationMs: 6000, costUsd: 0.002,
+      input: { url: "https://qdrant.tech/documentation/cloud/backups" },
+      output: { error: "403 Forbidden (bot protection)" },
+      error: "403 Forbidden (bot protection)",
+    },
+    {
+      id: "synth", kind: "llm", name: "claude-sonnet", model: "claude-sonnet-4-5", agent: "synthesizer", parentId: "plan",
+      dependsOn: ["a-done", "b-done", "c-fetch-4"],
+      startedAt: "2026-12-13T10:00:41Z", durationMs: 12400,
+      inputTokens: 21400, outputTokens: 1980, costUsd: 0.19,
+      input: "Write the comparison from the three researchers' notes. Operations notes are missing — researcher-c never reported back.",
+      output: { report: "# Vector DB comparison\n\nPricing and latency sections complete. Operations: no data (researcher-c blocked) — recommendation withheld." },
+    },
+  ],
+};
+
 export const SAMPLE_TRACES: AgentTrace[] = [
   makeSample(
     "sample-refund-loop",
@@ -303,5 +418,10 @@ export const SAMPLE_TRACES: AgentTrace[] = [
     "sample-coding-recovery",
     "A coding agent hits a failing test, reads the expectation, fixes the root cause, and goes green. This is what healthy looks like.",
     codingRecovery,
+  ),
+  makeSample(
+    "sample-multi-agent",
+    "A planner fans out to three parallel researchers. Two report back in seconds; the third loops on a 403 for half a minute and the synthesizer ships without its section.",
+    multiAgentResearch,
   ),
 ];
