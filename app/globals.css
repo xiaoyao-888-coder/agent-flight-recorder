@@ -261,6 +261,29 @@ pre.io.error-box { border-color: rgba(251, 113, 133, 0.45); background: rgba(251
   border-radius: 10px; padding: 16px; color: #a7f3d0; font-size: 14.5px; line-height: 1.6;
 }
 
+/* ---------- AI diagnosis ---------- */
+.ai-panel {
+  border-color: rgba(167, 139, 250, 0.35);
+  background:
+    linear-gradient(160deg, rgba(167, 139, 250, 0.09), rgba(34, 211, 238, 0.04) 55%, rgba(232, 121, 249, 0.06)),
+    var(--surface);
+}
+.ai-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ai-badge { color: #c4b5fd; border-color: rgba(167, 139, 250, 0.45); background: rgba(167, 139, 250, 0.1); }
+.ai-hint { margin: 12px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+.ai-error {
+  margin: 12px 0 0; padding: 10px 12px; border-radius: 9px; font-size: 13.5px;
+  border: 1px solid rgba(251, 113, 133, 0.45); background: rgba(251, 113, 133, 0.08); color: #fda4af;
+}
+.ai-text { margin: 0; color: var(--text); font-size: 14.5px; line-height: 1.65; }
+.ai-evidence { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ai-evidence li { display: flex; gap: 10px; align-items: flex-start; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.ai-step { flex: none; font-family: var(--mono); padding: 2px 9px; }
+.ai-meta {
+  display: flex; gap: 16px; flex-wrap: wrap; margin-top: 16px; padding-top: 12px;
+  border-top: 1px solid var(--border); font-family: var(--mono); font-size: 11.5px; color: var(--faint);
+}
+
 /* ---------- chart ---------- */
 .chart-wrap { margin-top: 16px; }
 .chart-wrap svg { width: 100%; height: auto; display: block; }

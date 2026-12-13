@@ -42,6 +42,18 @@ export async function currentUser(): Promise<SessionUser | null> {
   }
 }
 
+/** Session JWT for calling our own API routes, or null when signed out. */
+export async function accessToken(): Promise<string | null> {
+  const b = backend();
+  if (!b) return null;
+  try {
+    const { data } = await b.auth.getSession();
+    return data?.session?.access_token ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Row shape of public.runs as returned by the Data API. */
 export interface RunRow {
   id: string;

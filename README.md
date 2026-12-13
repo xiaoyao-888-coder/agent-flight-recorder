@@ -10,8 +10,8 @@ answer — then sign in to save runs and share diagnosis links.
 
 > Built for the [AWS Amplify Your Ideas](https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c-cffaf779e7ae)
 > hackathon (#workplace-efficiency), deployed on AWS Amplify Gen 3 (Basic
-> plan) with its managed Postgres + Auth backend. Bedrock AI diagnosis is
-> the next phase (see Roadmap).
+> plan) with its managed Postgres + Auth backend and an Amazon Bedrock
+> (Nova Lite) AI diagnosis layer.
 
 ## What it does
 
@@ -42,6 +42,13 @@ answer — then sign in to save runs and share diagnosis links.
 - **Run diff** — pick two traces, align them by tool-call sequence, see the
   first divergence point and a delta table (steps / tokens / cost / duration /
   outcome). Changed a prompt? Find out if it actually helped.
+- **AI root-cause diagnosis** — Amazon Bedrock (Nova Lite, pinned via an
+  Amplify integration) reads the trace plus the rule findings and returns a
+  root-cause hypothesis, evidence anchored to specific steps, and a concrete
+  suggested fix. Signed-in only, rate-limited to 10/hour/user; guests see a
+  precomputed example on each sample trace. A typical call (~2k input /
+  ~400 output tokens) costs about **$0.0002** at Nova Lite list prices
+  ($0.06 / $0.24 per 1M input/output tokens).
 - **Markdown report** — download or copy a diagnosis summary with findings and
   a full step table.
 
@@ -128,6 +135,7 @@ lib/
   types.ts      Normalized step/trace model + totals + cost estimation
   parsers.ts    Format detection + normalization (Blackbox/LangSmith/Langfuse/OTLP)
   findings.ts   Rule-based diagnosis engine (pure functions, unit-tested)
+  diagnosis.ts  AI diagnosis prompt building, response parsing, cost estimate
   diff.ts       Tool-sequence alignment (LCS), first divergence, delta table
   report.ts     Markdown diagnosis report builder
   samples.ts    Seeded demo traces (parsed through the real parser)
@@ -143,8 +151,11 @@ Design choices worth noting:
   the only public exit: an unguessable token, validated on the server, that
   resolves to exactly one read-only report.
 - **The rule engine comes before AI.** Findings are deterministic, explainable,
-  and free. An LLM layer (Bedrock) will add root-cause hypotheses *on top of*
-  rule findings, never instead of them.
+  and free. The Bedrock layer adds root-cause hypotheses *on top of* rule
+  findings, never instead of them — and every AI claim must cite step numbers,
+  validated server-side before it is shown. The model is pinned to Nova Lite
+  through an Amplify Bedrock integration (least-privilege session policy, no
+  keys in code); calls are login-only and rate-limited in Postgres.
 - **Cost honesty.** When a trace has tokens but no cost, Blackbox estimates
   with a documented fallback rate and labels it `~` everywhere.
 
@@ -156,9 +167,9 @@ Design choices worth noting:
    security; your traces stay private by default.
 3. ✅ **Shareable report links** — a public token URL per diagnosis, the only
    public exit for a private trace.
-4. **AI root-cause analysis** — Amazon Bedrock (Nova Lite) generates a
-   natural-language hypothesis and fix suggestion from the rule findings,
-   rate-limited and login-only to control cost.
+4. ✅ **AI root-cause analysis** — Amazon Bedrock (Nova Lite) generates an
+   evidence-linked hypothesis and fix suggestion from the rule findings,
+   rate-limited and login-only to control cost (~$0.0002 per diagnosis).
 5. **More importers** — OpenInference/Arize Phoenix spans, Braintrust exports,
    and a tiny optional SDK snippet for emitting Blackbox-format traces.
 

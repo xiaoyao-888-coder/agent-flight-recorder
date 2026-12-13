@@ -6,6 +6,7 @@ import { analyzeTrace } from "@/lib/findings";
 import { buildMarkdownReport } from "@/lib/report";
 import { fmtCost, fmtDuration, fmtInt, fmtTokens, stringifyValue, summarizeValue } from "@/lib/format";
 import CostChart from "./CostChart";
+import DiagnosisPanel from "./DiagnosisPanel";
 
 export default function ReplayView({
   trace,
@@ -313,6 +314,8 @@ export default function ReplayView({
               </div>
             )}
           </div>
+
+          <DiagnosisPanel trace={trace} onJumpToStep={jumpTo} />
         </div>
       </div>
     </div>
