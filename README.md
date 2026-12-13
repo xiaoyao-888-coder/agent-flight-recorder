@@ -5,12 +5,13 @@ usually get is a wall of JSON. **Blackbox turns that trace into a replay**: step
 through every model call and tool result, see exactly where the run went wrong,
 and export a diagnosis report you can paste into an issue or send to a teammate.
 
-No SDK to install, no account, nothing leaves your browser. Paste a trace, get
-an answer.
+No SDK to install and no account needed to start. Paste a trace, get an
+answer — then sign in to save runs and share diagnosis links.
 
 > Built for the [AWS Amplify Your Ideas](https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c-cffaf779e7ae)
-> hackathon (#workplace-efficiency). This repository is the local MVP; Amplify
-> Auth / Postgres / Bedrock integration is the next phase (see Roadmap).
+> hackathon (#workplace-efficiency), deployed on AWS Amplify Gen 3 (Basic
+> plan) with its managed Postgres + Auth backend. Bedrock AI diagnosis is
+> the next phase (see Roadmap).
 
 ## What it does
 
@@ -135,9 +136,12 @@ tests/          Vitest suites for parsers, detectors, diff, and report
 
 Design choices worth noting:
 
-- **Everything is client-side in this phase.** Parsing and diagnosis are pure
-  functions over the normalized model, so the same code can later run in
-  Amplify server route handlers unchanged.
+- **Parsing and diagnosis are pure functions** over the normalized model, so
+  the same code runs in the browser and in server components unchanged.
+- **Private by default.** Saved runs live in Amplify Postgres behind
+  row-level security (owner-only policies, no anon grants). A share link is
+  the only public exit: an unguessable token, validated on the server, that
+  resolves to exactly one read-only report.
 - **The rule engine comes before AI.** Findings are deterministic, explainable,
   and free. An LLM layer (Bedrock) will add root-cause hypotheses *on top of*
   rule findings, never instead of them.
@@ -146,11 +150,11 @@ Design choices worth noting:
 
 ## Roadmap
 
-1. **AWS Amplify deployment** — Gen 3 hosting on the free Basic plan, built and
-   deployed with the Amplify skill in the AWS Agent Toolkit.
-2. **Accounts & saved traces** — Amplify Auth + PostgreSQL with row-level
+1. ✅ **AWS Amplify deployment** — Gen 3 hosting on the free Basic plan, built
+   and deployed with the Amplify skill in the AWS Agent Toolkit.
+2. ✅ **Accounts & saved traces** — Amplify Auth + PostgreSQL with row-level
    security; your traces stay private by default.
-3. **Shareable report links** — a public token URL per diagnosis, the only
+3. ✅ **Shareable report links** — a public token URL per diagnosis, the only
    public exit for a private trace.
 4. **AI root-cause analysis** — Amazon Bedrock (Nova Lite) generates a
    natural-language hypothesis and fix suggestion from the rule findings,
