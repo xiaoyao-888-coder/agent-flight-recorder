@@ -66,17 +66,34 @@ export async function POST(request: Request): Promise<Response> {
   if (!jwt) {
     return json({ error: "Sign in to run an AI diagnosis." }, 401);
   }
-  const userClient = createClient(backendUrl, publishableKey, {
-    webTokenProvider: () => jwt,
-  });
+  // The user id is the JWT's sub claim, but never trust it unverified:
+  // prove the token is valid for this backend with a Data API call that
+  // only the authenticated role can make (runs has no anon grant). The
+  // backend verifies the signature; a forged/expired token errors here.
   let userId: string | undefined;
   try {
-    const { data } = await userClient.auth.getSession();
-    userId = data?.session?.user?.id;
+    const payload = JSON.parse(
+      Buffer.from(jwt.split(".")[1] ?? "", "base64url").toString("utf8"),
+    ) as { sub?: string; role?: string; exp?: number };
+    if (
+      payload.role === "authenticated" &&
+      typeof payload.sub === "string" &&
+      typeof payload.exp === "number" &&
+      payload.exp > Date.now() / 1000
+    ) {
+      userId = payload.sub;
+    }
   } catch {
     userId = undefined;
   }
   if (!userId) {
+    return json({ error: "Your session has expired. Sign in again." }, 401);
+  }
+  const userClient = createClient(backendUrl, publishableKey, {
+    webTokenProvider: () => jwt,
+  });
+  const probe = await userClient.from("runs").select("id").limit(1);
+  if (probe.error) {
     return json({ error: "Your session has expired. Sign in again." }, 401);
   }
 
