@@ -185,6 +185,7 @@ export default function ReplayView({
       </div>
 
       <div className="replay-grid">
+        <div className="replay-left">
         <div className="panel">
           <div className="ai-head" style={{ marginBottom: 14 }}>
             <h3 className="panel-title" style={{ margin: 0 }}>Replay</h3>
@@ -270,6 +271,8 @@ export default function ReplayView({
           )}
           <CostChart trace={trace} selectedIndex={selected} onSelect={jumpTo} />
         </div>
+        <RegressionPanel trace={trace} />
+        </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div className="panel">
@@ -345,7 +348,6 @@ export default function ReplayView({
           </div>
 
           <DiagnosisPanel trace={trace} onJumpToStep={jumpTo} />
-          <RegressionPanel trace={trace} />
           {onForkResult && (
             <ForkPanel trace={trace} step={step} onForkResult={onForkResult} />
           )}

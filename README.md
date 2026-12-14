@@ -1,5 +1,10 @@
 # Blackbox — the flight recorder for AI agents
 
+![Blackbox — replay, diagnose, fork & re-run, regression-test](public/og.png)
+<!-- TODO before final submission: replace with a real product screenshot of the replay view. -->
+
+**Live:** https://agent-flight-recorder.amplify.app · **Category:** #workplace-efficiency · **License:** MIT
+
 When an AI agent loops, fails silently, or burns money on a single run, all you
 usually get is a wall of JSON. **Blackbox turns that trace into a replay**: step
 through every model call and tool result, see exactly where the run went wrong,
@@ -15,9 +20,10 @@ answer — then sign in to save runs and share diagnosis links.
 
 ## What it does
 
-- **Sample traces** — three seeded runs (a refund agent stuck in a tool-call
-  loop, a research agent with a cost blowup, a coding agent that recovers from
-  a tool error) so you can see the value in 30 seconds, no signup.
+- **Sample traces** — four seeded runs (a refund agent stuck in a tool-call
+  loop, a research agent with a cost blowup, a multi-agent team where one
+  worker loops on a 403, and a coding agent that recovers from a tool error)
+  so you can see the value in 30 seconds, no signup.
 - **Import any trace** — paste JSON, upload a file, or drag & drop. The format
   is auto-detected and normalized into one step model:
   - **Blackbox format** (documented below)
@@ -146,19 +152,54 @@ A bare array of step objects also works.
 
 ## Architecture
 
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI[Next.js UI<br/>replay · DAG · diff · fork]
+    PURE[Pure TS core<br/>parsers · findings · diff · dag · regression]
+    UI --> PURE
+  end
+  subgraph "AWS Amplify Gen 3 (ap-southeast-2, Basic $0)"
+    HOST[Hosting<br/>Next.js SSR + route handlers]
+    AUTH[Auth<br/>email sign-in]
+    DB[(PostgreSQL<br/>runs · shares · usage<br/>owner-only RLS)]
+    HOST --> AUTH
+    HOST --> DB
+  end
+  BEDROCK[Amazon Bedrock<br/>Nova Lite, pinned integration]
+  UI --> HOST
+  HOST -->|diagnosis + fork re-run<br/>login-only, rate-limited| BEDROCK
 ```
-app/            Next.js App Router pages (single-page shell + views)
-components/     ImportPanel · ReplayView · DiffView · CostChart (inline SVG)
+
+```
+app/            Next.js App Router (shell, /s/[token] share page, /api/diagnose, /api/fork-rerun)
+components/     ImportPanel · ReplayView · DagView · DiffView · DiagnosisPanel ·
+                ForkPanel · RegressionPanel · AuthPanel · CostChart (inline SVG)
 lib/
   types.ts      Normalized step/trace model + totals + cost estimation
   parsers.ts    Format detection + normalization (Blackbox/LangSmith/Langfuse/OTLP)
   findings.ts   Rule-based diagnosis engine (pure functions, unit-tested)
   diagnosis.ts  AI diagnosis prompt building, response parsing, cost estimate
+  fork.ts       Counterfactual re-run loop, recorded/simulated tool mocking
+  regression.ts Vitest/pytest test generation from traces + findings
+  dag.ts        Multi-agent DAG layout + critical path
   diff.ts       Tool-sequence alignment (LCS), first divergence, delta table
   report.ts     Markdown diagnosis report builder
   samples.ts    Seeded demo traces (parsed through the real parser)
-tests/          Vitest suites for parsers, detectors, diff, and report
+migrations/     Amplify Postgres schema (runs, shares, diagnosis_usage) + RLS
+tests/          Vitest suites (50 tests: parsers, detectors, diff, dag,
+                regression codegen executed against stubs, fork loop vs fake model)
 ```
+
+## Costs
+
+| Item | Cost |
+| --- | --- |
+| AWS Amplify Basic (hosting + Auth + Postgres) | **$0/month** |
+| Bedrock Nova Lite diagnosis (~2k in / ~400 out tokens) | **~$0.0002 / call** |
+| Bedrock fork re-run (a few model calls, capped) | **~$0.001 / run** |
+| Rate limits | 10 diagnoses + 5 fork re-runs / hour / user |
+| Worst case under judging traffic | single-digit dollars, covered by AWS credits |
 
 Design choices worth noting:
 
@@ -188,7 +229,13 @@ Design choices worth noting:
 4. ✅ **AI root-cause analysis** — Amazon Bedrock (Nova Lite) generates an
    evidence-linked hypothesis and fix suggestion from the rule findings,
    rate-limited and login-only to control cost (~$0.0002 per diagnosis).
-5. **More importers** — OpenInference/Arize Phoenix spans, Braintrust exports,
+5. ✅ **Fork & re-run** — counterfactual replay from any step with
+   recorded/simulated tool mocking, auto-diffed against the original.
+6. ✅ **Regression test export** — Vitest/pytest files whose assertions are
+   derived from the diagnosis.
+7. ✅ **Multi-agent DAG** — agent graph with parallel branches and critical
+   path, synced with the replay scrubber.
+8. **More importers** — OpenInference/Arize Phoenix spans, Braintrust exports,
    and a tiny optional SDK snippet for emitting Blackbox-format traces.
 
 ## License

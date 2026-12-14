@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { AgentTrace } from "@/lib/types";
 import { NODE_H, NODE_W, agentColor, layoutDag } from "@/lib/dag";
 import { fmtDuration } from "@/lib/format";
@@ -22,18 +22,30 @@ export default function DagView({
   onSelect: (index: number) => void;
 }) {
   const layout = useMemo(() => layoutDag(trace), [trace]);
+  const [fit, setFit] = useState(true);
   const nodeByIndex = new Map(layout.nodes.map((n) => [n.step.index, n]));
   const pad = 12;
 
   return (
     <div>
-      <div className="dag-wrap">
+      <div className="dag-toolbar">
+        <div className="seg" role="group" aria-label="Graph sizing">
+          <button className={fit ? "seg-btn active" : "seg-btn"} onClick={() => setFit(true)}>
+            Fit to width
+          </button>
+          <button className={!fit ? "seg-btn active" : "seg-btn"} onClick={() => setFit(false)}>
+            Actual size
+          </button>
+        </div>
+      </div>
+      <div className={fit ? "dag-wrap fit" : "dag-wrap"}>
         <svg
-          width={layout.width + pad * 2}
-          height={layout.height + pad * 2}
+          viewBox={`0 0 ${layout.width + pad * 2} ${layout.height + pad * 2}`}
+          width={fit ? "100%" : layout.width + pad * 2}
+          height={fit ? undefined : layout.height + pad * 2}
           role="img"
           aria-label={`Agent graph with ${layout.nodes.length} steps across ${layout.agents.length} agents`}
-          style={{ display: "block", minWidth: "100%" }}
+          style={{ display: "block", maxWidth: "100%", height: "auto" }}
         >
           <defs>
             <marker id="dag-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">

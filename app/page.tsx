@@ -256,7 +256,7 @@ export default function Home() {
           <section className="section" id="samples">
             <div className="section-head">
               <h2>Start with a sample run</h2>
-              <p>Three real failure shapes — and one healthy run for contrast.</p>
+              <p>Four seeded runs: a tool-call loop, a cost blowup, a multi-agent pileup — and one healthy recovery for contrast.</p>
             </div>
             <div className="card-grid">
               {SAMPLE_TRACES.map((trace) => (
@@ -405,9 +405,24 @@ export default function Home() {
       )}
 
       <footer className="footer">
-        Blackbox — built for the AWS Amplify Your Ideas hackathon (#workplace-efficiency) on AWS
-        Amplify. Traces are parsed in your browser; saved runs live in Amplify Postgres behind
-        row-level security, visible only to you until you share a link.
+        Blackbox — built for the{" "}
+        <a
+          href="https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c-cffaf779e7ae"
+          target="_blank"
+          rel="noreferrer"
+        >
+          AWS Amplify Your Ideas
+        </a>{" "}
+        hackathon (#workplace-efficiency) on AWS Amplify.{" "}
+        <a
+          href="https://github.com/xiaoyao-888-coder/agent-flight-recorder"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Source on GitHub
+        </a>
+        . Traces are parsed in your browser; saved runs live in Amplify Postgres behind row-level
+        security, visible only to you until you share a link.
       </footer>
     </div>
   );
